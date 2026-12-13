@@ -1,10 +1,12 @@
 import asyncio
 import dataclasses
+import json
 
 import pytest
 import yaml
 
 from rhapsode import agent, approval, controller, discovery, homer, tools
+from rhapsode.architecture import Architecture
 from rhapsode.config import Config
 from rhapsode.discovery import (
     Endpoint,
@@ -594,3 +596,61 @@ def test_probe_docs_against_a_real_server():
         srv.shutdown()
     assert found == {"/openapi.json": {"kind": "openapi", "title": "Queue API"},
                      "/docs": {"kind": "swagger-ui", "title": "Queue - Swagger UI"}}
+
+
+def test_reconcile_publishes_architecture_only_for_approved_cards_and_reuses_it(monkeypatch):
+    cluster = Cluster(monkeypatch)
+    source = {"repo": "owner/app", "revision": "ab" * 20, "paths": ["main.py"]}
+    cfg = dataclasses.replace(
+        CFG, architecture_base_url="https://diagrams.example.com",
+        architecture_sources=json.dumps({"good2.example.com": source,
+                                         "bad.example.com": {**source, "repo": "owner/pending"}}),
+        approved_hosts=["good2.example.com"],
+    )
+    architecture = Architecture(cfg)
+    builds = []
+
+    async def build(source, spec=None):
+        builds.append((source.repo, spec))
+        return {"components": []}, b"<html>rendered</html>"
+
+    monkeypatch.setattr(architecture, "_build", build)
+    asyncio.run(controller.reconcile(cfg, architecture))
+    asyncio.run(controller.reconcile(cfg, architecture))
+    assert builds == [("owner/app", None)]
+    assert len(cluster.published) == 1
+    path, = architecture.pages
+    good, = yaml.safe_load(cluster.published[0]["config.yml"])["services"][0]["items"]
+    assert good["quick"][-1]["name"] == "Architecture"
+    assert good["quick"][-1]["url"] == cfg.architecture_base_url + path
+
+    restarted = Architecture(cfg)
+    monkeypatch.setattr(restarted, "_build", build)
+    asyncio.run(controller.reconcile(cfg, restarted))
+    assert builds[-1] == ("owner/app", {"components": []})
+    assert path in restarted.pages
+
+    asyncio.run(controller.reconcile(dataclasses.replace(cfg, approved_hosts=[]), restarted))
+    assert not restarted.pages
+    assert "Architecture" not in cluster.text()
+    assert not any(k.startswith("arch.") for k in cluster.cache)
+
+
+def test_failed_architecture_keeps_the_app_card(monkeypatch):
+    cluster = Cluster(monkeypatch)
+    cfg = dataclasses.replace(
+        CFG, architecture_base_url="https://diagrams.example.com", approved_hosts=["good2.example.com"],
+        architecture_sources=json.dumps({
+            "good2.example.com": {"repo": "owner/app", "paths": ["main.py"], "revision": "ab" * 20},
+        }),
+    )
+    architecture = Architecture(cfg)
+
+    async def fail(*args):
+        raise ValueError("invalid diagram")
+
+    monkeypatch.setattr(architecture, "_build", fail)
+    asyncio.run(controller.reconcile(cfg, architecture))
+    assert not architecture.pages
+    assert "https://good2.example.com" in cluster.text()
+    assert "Architecture" not in cluster.text()
