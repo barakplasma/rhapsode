@@ -33,6 +33,10 @@ spec:
       containers:
         - name: rhapsode
           {{- include "rhapsode.image" . | nindent 10 }}
+          {{- if .Values.config.ARCHITECTURE_BASE_URL }}
+          ports:
+            - {name: architecture, containerPort: 8080}
+          {{- end }}
           env:
             - {name: HOMER_NAMESPACE, value: {{ include "rhapsode.homerNamespace" . | quote }}}
             - {name: HOMER_BASE_CONFIG, value: /config/base.yml}

@@ -27,6 +27,9 @@ class Config:
     output_path: str = os.environ.get("OUTPUT_PATH", "")  # set for local dev; skips the ConfigMap
     cache_configmap: str = os.environ.get("CACHE_CONFIGMAP", "rhapsode-cache")
     pending_configmap: str = os.environ.get("PENDING_CONFIGMAP", "rhapsode-pending")
+    # --- optional source-linked Archify diagrams
+    architecture_base_url: str = os.environ.get("ARCHITECTURE_BASE_URL", "")
+    architecture_sources: str = os.environ.get("ARCHITECTURE_SOURCES", "{}")
     # --- loop
     interval_s: int = int(os.environ.get("RECONCILE_INTERVAL_S", "60"))
     agent_concurrency: int = int(os.environ.get("AGENT_CONCURRENCY", "3"))

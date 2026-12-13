@@ -142,3 +142,28 @@ Every option is in [`charts/rhapsode/values.yaml`](charts/rhapsode/values.yaml).
 | `GITLAB_URL`, `GITLAB_TOKEN` | empty |
 | `PROBE_VERIFY_TLS` | `true` |
 | `SSL_CERT_FILE`, `NODE_EXTRA_CA_CERTS` | set by the chart's `trustedCAConfigMap` |
+
+## App architecture diagrams
+
+Rhapsode can add an **Architecture** quick link to an approved app's Homer card. It uses Archify to render an interactive page with links to the selected GitHub commit and source lines.
+
+Set both values in your Helm override. The hostname must also be in `approvedHosts`.
+
+```yaml
+config:
+  ARCHITECTURE_BASE_URL: https://diagrams.example.com
+  ARCHITECTURE_SOURCES: |
+    {
+      "app.example.com": {
+        "repo": "owner/repository",
+        "revision": "0123456789abcdef0123456789abcdef01234567",
+        "paths": ["README.md", "src/main.py"]
+      }
+    }
+```
+
+Route `/architecture/` on that HTTPS origin to port 8080 of the Rhapsode Service in its release namespace. Preserve the path prefix. The chart creates the Service when `ARCHITECTURE_BASE_URL` is set. The diagrams are accessible to anyone who can reach that route.
+
+Choose up to six small UTF-8 files (12 KB each) from a public GitHub repository. Rhapsode supplies their contents to the configured model provider. Use an entry point and files that show the interactions you want the diagram to explain. Change the commit SHA to refresh a diagram. Removing its source mapping or its hostname approval withdraws the page when Rhapsode reconciles.
+
+Rhapsode keeps serving its usual Homer cards when an architecture build fails. Local `--once` runs generate the existing Homer YAML. The diagram server runs in controller mode.

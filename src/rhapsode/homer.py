@@ -42,6 +42,8 @@ def _item(c: dict) -> dict:
     quick = [{"name": _label(h), "url": u, "icon": "fas fa-link", "target": "_blank"} for h, u in c.get("aliases", [])]
     quick += [{"name": DOC_PILLS.get(d["kind"], "API"), "url": d["url"], "icon": "fas fa-book", "target": "_blank"}
               for d in c.get("api_docs", [])]
+    if url := c.get("architecture_url"):
+        quick.append({"name": "Architecture", "url": url, "icon": "fas fa-project-diagram", "target": "_blank"})
     if quick:
         e["quick"] = quick
     return e

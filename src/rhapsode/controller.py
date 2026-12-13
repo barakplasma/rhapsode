@@ -12,6 +12,7 @@ from kubernetes import config as kconfig
 from . import homer
 from .agent import describe, name_namespace, smart_card_for
 from .approval import auth_hint
+from .architecture import Architecture
 from .config import Config
 from .discovery import Backend, backend_workload, discover, group_backends, merge_by_workload
 
@@ -71,7 +72,7 @@ async def pending(cfg: Config, rows: list[tuple[Backend, dict]], approved: set[s
                    for (b, info, e), h in zip(todo, hints, strict=True)), key=lambda r: r["host"])
 
 
-async def reconcile(cfg: Config) -> None:
+async def reconcile(cfg: Config, architecture: Architecture | None = None) -> None:
     global _last_published, _last_pending
     approved = {h.lower() for h in cfg.approved_hosts}
     endpoints = await asyncio.to_thread(discover, cfg)
@@ -119,6 +120,9 @@ async def reconcile(cfg: Config) -> None:
         for ns, cs in by_ns.items()))
     ns_meta = dict(zip(by_ns, titles, strict=True))
 
+    if architecture is not None:
+        await architecture.update(cards, cached, sem)
+
     files = homer.render(cfg, cards, ns_meta)
     if files != _last_published:
         await asyncio.to_thread(homer.publish, cfg, files)
@@ -145,10 +149,10 @@ def load_kube() -> None:
         kconfig.load_kube_config()
 
 
-async def run(cfg: Config) -> None:
+async def run(cfg: Config, architecture: Architecture | None = None) -> None:
     while True:
         try:
-            await reconcile(cfg)
+            await reconcile(cfg, architecture)
         except Exception:
             log.exception("reconcile failed")
         await asyncio.sleep(cfg.interval_s)
