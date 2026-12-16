@@ -4,6 +4,14 @@
   "type": "object",
   "additionalProperties": false,
   "properties": {
+    "replicas": {
+      "type": "integer",
+      "enum": [
+        0,
+        1
+      ],
+      "description": "1 (default) or 0 to scale it down. Never more than 1: one writer for the ConfigMaps."
+    },
     "global": {
       "type": "object",
       "description": "Injected by Helm when used as a subchart."
