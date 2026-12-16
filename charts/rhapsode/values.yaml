@@ -1,3 +1,6 @@
+# 1 (default) or 0 to scale it down. Never more than 1: one writer for the ConfigMaps.
+replicas: 1
+
 image:
   repository: ghcr.io/barakplasma/rhapsode
   tag: ""            # defaults to the chart's appVersion
